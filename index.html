@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>개똥이네 성역 시간 조율</title>
   <meta property="og:title" content="⚔️ 개똥이네 성역 시간 조율" />
-  <meta property="og:description" content="아이온2 트리니엘 마족 | 날짜·시간, 닉네임, 직업만 적고 실시간 확인!" />
+  <meta property="og:description" content="아이온2 트리니엘 마족 | 제목, 날짜·시간, 닉네임, 직업만 적고 실시간 확인!" />
   <meta name="theme-color" content="#1e232d" />
   <style>
     :root{--bg:#f3f5f8;--card:#fff;--header:#1e232d;--kakao:#fee500;--text:#191f28;--sub:#6b7684;--border:#e5e8eb;--tank-bg:#e8f3ff;--tank-tx:#1b64da;--heal-bg:#e8faf0;--heal-tx:#0f8a4c;--sup-bg:#e6f7f8;--sup-tx:#0c7a82;--dps-bg:#fff0f1;--dps-tx:#d93848;--kwon-bg:#f4eeff;--kwon-tx:#6c3ce9}
@@ -44,8 +44,9 @@
     .slot-card{background:var(--card);border-radius:16px;padding:15px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(15,23,42,.04)}
     .slot-card.force1{border-color:#34d399}
     .slot-card.force2{border-color:#f59e0b}
-    .slot-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
-    .slot-datetime{font-size:16px;font-weight:800}
+    .slot-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+    .raid-badge{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;padding:4px 10px;border-radius:8px;background:#eef2ff;color:#3730a3;word-break:keep-all}
+    .slot-datetime{font-size:16px;font-weight:800;margin-bottom:8px}
     .slot-badges{display:flex;align-items:center;gap:5px;flex-shrink:0}
     .cnt-pill{font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#f2f4f6;color:#333d4b}
     .force-pill{font-size:11px;font-weight:800;padding:4px 8px;border-radius:999px}
@@ -86,10 +87,14 @@
     <div class="alert-box" id="alertBox"></div>
     <main>
       <section class="card">
-        <div class="card-title"><span>📝 가능 시간 등록</span><span style="font-size:12px;color:#6b7684;font-weight:600">여러 시간 중복 등록 가능</span></div>
+        <div class="card-title"><span>📝 가능 시간 등록</span><span style="font-size:12px;color:#6b7684;font-weight:600">여러 일정 중복 등록 가능</span></div>
         <form id="entryForm" autocomplete="off">
           <div class="field">
-            <label class="label">1. 날짜 · 시간</label>
+            <label class="label" for="titleInput">1. 제목 (성역 · 난이도)</label>
+            <input type="text" id="titleInput" placeholder="예: 비탄 보통, 무스펠 어려움" maxlength="30" required />
+          </div>
+          <div class="field">
+            <label class="label">2. 날짜 · 시간</label>
             <div class="row-2">
               <input type="date" id="dateInput" required />
               <input type="time" id="timeInput" value="21:00" step="600" required />
@@ -105,11 +110,11 @@
             </div>
           </div>
           <div class="field">
-            <label class="label" for="nickInput">2. 닉네임</label>
+            <label class="label" for="nickInput">3. 닉네임</label>
             <input type="text" id="nickInput" placeholder="예: 개똥이" maxlength="20" required />
           </div>
           <div class="field">
-            <label class="label" for="jobInput">3. 직업 선택 (또는 직접 입력)</label>
+            <label class="label" for="jobInput">4. 직업 선택 (또는 직접 입력)</label>
             <div class="job-grid">
               <button type="button" class="job-chip" data-job="수호성">수호성</button>
               <button type="button" class="job-chip" data-job="치유성">치유성</button>
@@ -160,6 +165,7 @@
     const statusDot = document.getElementById("statusDot");
     const statusText = document.getElementById("statusText");
     const alertBox = document.getElementById("alertBox");
+    const titleInput = document.getElementById("titleInput");
     const dateInput = document.getElementById("dateInput");
     const timeInput = document.getElementById("timeInput");
     const nickInput = document.getElementById("nickInput");
@@ -176,18 +182,19 @@
     const showToast = (m) => { toastEl.textContent = m; toastEl.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300); };
     const getKstDate = (off = 0) => { const d = new Date(Date.now() + (new Date().getTimezoneOffset() + 540) * 60000); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
     const fmtDT = (ds, ts) => { if (!ds) return ts || ""; const [y, m, d] = ds.split("-").map(Number); const days = ["일", "월", "화", "수", "목", "금", "토"]; return `${m}월 ${d}일 (${days[new Date(y, m - 1, d).getDay()] || ""}) ${ts}`; };
+    const getTitle = (x) => (x.title || "").trim() || "성역 (제목 미지정)";
     const getRole = (j) => { const s = (j || "").trim(); if (s.includes("수호")) return "tank"; if (s.includes("치유")) return "heal"; if (s.includes("호법")) return "sup"; if (s.includes("권성") || s === "권") return "kwon"; return "dps"; };
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    const syncChips = (v) => document.querySelectorAll(".job-chip").forEach((b) => b.classList.toggle("selected", b.dataset.job === v.trim()));
+    const syncJobChips = (v) => document.querySelectorAll(".job-chip").forEach((b) => b.classList.toggle("selected", b.dataset.job === v.trim()));
 
     dateInput.value = getKstDate(0);
     if (localStorage.getItem("gaeddong_nick")) nickInput.value = localStorage.getItem("gaeddong_nick");
-    if (localStorage.getItem("gaeddong_job")) { jobInput.value = localStorage.getItem("gaeddong_job"); syncChips(jobInput.value); }
+    if (localStorage.getItem("gaeddong_job")) { jobInput.value = localStorage.getItem("gaeddong_job"); syncJobChips(jobInput.value); }
 
     document.querySelectorAll("[data-day-offset]").forEach((b) => b.addEventListener("click", () => { dateInput.value = getKstDate(Number(b.dataset.dayOffset)); showToast(`${b.textContent} 날짜로 설정됐어요`); }));
     document.querySelectorAll("[data-time]").forEach((b) => b.addEventListener("click", () => { timeInput.value = b.dataset.time; }));
-    document.querySelectorAll(".job-chip").forEach((b) => b.addEventListener("click", () => { jobInput.value = b.dataset.job; syncChips(b.dataset.job); }));
-    jobInput.addEventListener("input", () => syncChips(jobInput.value));
+    document.querySelectorAll(".job-chip").forEach((b) => b.addEventListener("click", () => { jobInput.value = b.dataset.job; syncJobChips(b.dataset.job); }));
+    jobInput.addEventListener("input", () => syncJobChips(jobInput.value));
 
     onSnapshot(entriesRef, (snap) => {
       statusDot.className = "dot live"; statusText.textContent = "실시간 연결됨"; alertBox.classList.remove("show");
@@ -201,8 +208,13 @@
 
     function groupEntries() {
       const map = new Map();
-      allEntries.forEach((x) => { const k = `${x.date || ""}__${x.time || ""}`; if (!map.has(k)) map.set(k, { date: x.date || "", time: x.time || "", list: [] }); map.get(k).list.push(x); });
-      const groups = Array.from(map.values()).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+      allEntries.forEach((x) => {
+        const title = getTitle(x);
+        const k = `${x.date || ""}__${x.time || ""}__${title}`;
+        if (!map.has(k)) map.set(k, { title, date: x.date || "", time: x.time || "", list: [] });
+        map.get(k).list.push(x);
+      });
+      const groups = Array.from(map.values()).sort((a, b) => `${a.date} ${a.time} ${a.title}`.localeCompare(`${b.date} ${b.time} ${b.title}`));
       const ord = { tank: 0, heal: 1, sup: 2, kwon: 3, dps: 4 };
       groups.forEach((g) => g.list.sort((a, b) => (ord[getRole(a.job)] ?? 9) - (ord[getRole(b.job)] ?? 9) || (a.createdAt || 0) - (b.createdAt || 0)));
       return groups;
@@ -211,27 +223,27 @@
     function renderSlots() {
       const groups = groupEntries();
       totalBadge.textContent = `일정 ${groups.length}개 · 참여 ${new Set(allEntries.map((e) => (e.nickname || "").trim())).size}명`;
-      if (!groups.length) { slotsContainer.innerHTML = `<div class="empty-box">🗓️ 아직 등록된 일정이 없어요.<br/>위에서 날짜·시간, 닉네임, 직업을 적고 <b>등록하기</b>를 눌러주세요!</div>`; return; }
+      if (!groups.length) { slotsContainer.innerHTML = `<div class="empty-box">🗓️ 아직 등록된 일정이 없어요.<br/>위에서 제목, 날짜·시간, 닉네임, 직업을 적고 <b>등록하기</b>를 눌러주세요!</div>`; return; }
       slotsContainer.innerHTML = groups.map((g) => {
         const c = g.list.length; let tank = 0, heal = 0, sup = 0, dps = 0;
         g.list.forEach((m) => { const r = getRole(m.job); if (r === "tank") tank++; else if (r === "heal") heal++; else if (r === "sup") sup++; else dps++; });
         const fc = c >= 20 ? "force2" : c >= 10 ? "force1" : "";
         const fb = c >= 20 ? `<span class="force-pill f2">🔥 2포스 가능</span>` : c >= 10 ? `<span class="force-pill f1">✅ 1포스 가능</span>` : "";
         const chips = g.list.map((m) => `<span class="member-chip role-${getRole(m.job)}"><span class="job-tag">${esc(m.job)}</span><span>${esc(m.nickname)}</span><button type="button" class="del-x" data-del-id="${esc(m.id)}" data-del-name="${esc(m.nickname)}">×</button></span>`).join("");
-        return `<article class="slot-card ${fc}"><div class="slot-top"><div class="slot-datetime">${esc(fmtDT(g.date, g.time))}</div><div class="slot-badges">${fb}<span class="cnt-pill">${c}명</span></div></div><div class="role-summary">수호 ${tank} · 치유 ${heal} · 호법 ${sup} · 딜러 ${dps}</div><div class="member-list">${chips}</div><button type="button" class="join-btn" data-join-date="${esc(g.date)}" data-join-time="${esc(g.time)}">+ 나도 이 시간 참여하기</button></article>`;
+        return `<article class="slot-card ${fc}"><div class="slot-head"><span class="raid-badge">🏰 ${esc(g.title)}</span><div class="slot-badges">${fb}<span class="cnt-pill">${c}명</span></div></div><div class="slot-datetime">${esc(fmtDT(g.date, g.time))}</div><div class="role-summary">수호 ${tank} · 치유 ${heal} · 호법 ${sup} · 딜러 ${dps}</div><div class="member-list">${chips}</div><button type="button" class="join-btn" data-join-title="${esc(g.title)}" data-join-date="${esc(g.date)}" data-join-time="${esc(g.time)}">+ 나도 이 일정 참여하기</button></article>`;
       }).join("");
     }
 
     entryForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const date = dateInput.value.trim(), time = timeInput.value.trim(), nickname = nickInput.value.trim(), job = jobInput.value.trim();
-      if (!date || !time || !nickname || !job) return showToast("모든 칸을 입력해 주세요");
-      if (allEntries.some((x) => x.date === date && x.time === time && (x.nickname || "").trim() === nickname)) return showToast("이미 같은 날짜·시간에 등록되어 있어요!");
+      const title = titleInput.value.trim(), date = dateInput.value.trim(), time = timeInput.value.trim(), nickname = nickInput.value.trim(), job = jobInput.value.trim();
+      if (!title || !date || !time || !nickname || !job) return showToast("제목과 모든 칸을 입력해 주세요");
+      if (allEntries.some((x) => x.date === date && x.time === time && getTitle(x) === title && (x.nickname || "").trim() === nickname)) return showToast("이미 같은 일정에 등록되어 있어요!");
       submitBtn.disabled = true; submitBtn.textContent = "등록 중...";
       try {
-        await addDoc(entriesRef, { date, time, nickname, job, createdAt: Date.now() });
+        await addDoc(entriesRef, { title, date, time, nickname, job, createdAt: Date.now() });
         localStorage.setItem("gaeddong_nick", nickname); localStorage.setItem("gaeddong_job", job);
-        showToast(`✅ ${nickname}(${job}) 등록 완료!`);
+        showToast(`✅ [${title}] ${nickname}(${job}) 등록 완료!`);
       } catch { showToast("❌ 저장 실패! Firebase 규칙을 확인해 주세요."); }
       finally { submitBtn.disabled = false; submitBtn.textContent = "등록하기"; }
     });
@@ -239,15 +251,16 @@
     slotsContainer.addEventListener("click", async (e) => {
       const del = e.target.closest("[data-del-id]");
       if (del) {
-        if (!confirm(`'${del.dataset.delName}' 님의 이 시간 등록을 삭제할까요?`)) return;
+        if (!confirm(`'${del.dataset.delName}' 님의 이 일정 등록을 삭제할까요?`)) return;
         try { await deleteDoc(doc(db, "entries", del.dataset.delId)); showToast("삭제되었습니다"); } catch { showToast("삭제 중 오류 발생"); }
         return;
       }
       const join = e.target.closest("[data-join-date]");
       if (join) {
+        titleInput.value = join.dataset.joinTitle === "성역 (제목 미지정)" ? "" : join.dataset.joinTitle;
         dateInput.value = join.dataset.joinDate; timeInput.value = join.dataset.joinTime;
         window.scrollTo({ top: 0, behavior: "smooth" });
-        showToast(nickInput.value.trim() ? "시간이 채워졌어요! 아래 '등록하기'를 누르세요" : "시간이 채워졌어요! 닉네임·직업 적고 등록하세요");
+        showToast(nickInput.value.trim() ? "제목과 시간이 채워졌어요! 아래 '등록하기'를 누르세요" : "제목과 시간이 채워졌어요! 닉네임·직업 적고 등록하세요");
       }
     });
 
@@ -259,7 +272,7 @@
         const c = g.list.length, tag = c >= 20 ? " 🔥2포스 가능" : c >= 10 ? " ✅1포스 가능" : "";
         let tank = 0, heal = 0, sup = 0, dps = 0;
         g.list.forEach((m) => { const r = getRole(m.job); if (r === "tank") tank++; else if (r === "heal") heal++; else if (r === "sup") sup++; else dps++; });
-        lines.push(`📅 ${fmtDT(g.date, g.time)} (${c}명${tag})`, `   [수호${tank} 치유${heal} 호법${sup} 딜러${dps}]`, `   ${g.list.map((m) => `${m.nickname}(${m.job})`).join(", ")}`, "");
+        lines.push(`🏰 [${g.title}] ${fmtDT(g.date, g.time)} (${c}명${tag})`, `   [수호${tank} 치유${heal} 호법${sup} 딜러${dps}]`, `   ${g.list.map((m) => `${m.nickname}(${m.job})`).join(", ")}`, "");
       });
       lines.push(`👉 시간 추가/수정: ${window.location.href}`);
       const text = lines.join("\n");
@@ -269,9 +282,10 @@
 
     clearBtn.addEventListener("click", async () => {
       if (!allEntries.length) return showToast("이미 비어 있어요");
-      if (!confirm("이번 주 등록된 모든 시간 내역을 정말 삭제할까요?")) return;
+      if (!confirm("이번 주 등록된 모든 일정 내역을 정말 삭제할까요?")) return;
       try { const snap = await getDocs(entriesRef); const batch = writeBatch(db); snap.docs.forEach((d) => batch.delete(d.ref)); await batch.commit(); showToast("🗑️ 모든 일정이 초기화되었습니다"); } catch { showToast("초기화 중 오류 발생"); }
     });
   </script>
 </body>
 </html>
+
