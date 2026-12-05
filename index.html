@@ -48,8 +48,11 @@
     .raid-badge{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:800;padding:4px 10px;border-radius:8px;background:#eef2ff;color:#3730a3;word-break:keep-all}
     .slot-datetime-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
     .slot-datetime{font-size:16px;font-weight:800}
-    .edit-slot-btn{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer;flex-shrink:0}
+    .slot-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}
+    .edit-slot-btn{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;cursor:pointer}
     .edit-slot-btn:active{background:#e2e8f0}
+    .del-slot-btn{border:1px solid #fecdd3;background:#fff1f2;color:#e11d48;font-size:12px;font-weight:700;padding:5px 9px;border-radius:8px;cursor:pointer}
+    .del-slot-btn:active{background:#ffe4e6}
     .slot-badges{display:flex;align-items:center;gap:5px;flex-shrink:0}
     .cnt-pill{font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;background:#f2f4f6;color:#333d4b}
     .force-pill{font-size:11px;font-weight:800;padding:4px 8px;border-radius:999px}
@@ -294,7 +297,7 @@
         const fc = c >= 20 ? "force2" : c >= 10 ? "force1" : "";
         const fb = c >= 20 ? `<span class="force-pill f2">🔥 2포스 가능</span>` : c >= 10 ? `<span class="force-pill f1">✅ 1포스 가능</span>` : "";
         const chips = g.list.map((m) => `<span class="member-chip role-${getRole(m.job)}"><span class="job-tag">${esc(m.job)}</span><span>${esc(m.nickname)}</span><button type="button" class="del-x" data-del-id="${esc(m.id)}" data-del-name="${esc(m.nickname)}">×</button></span>`).join("");
-        return `<article class="slot-card ${fc}"><div class="slot-head"><span class="raid-badge">🏰 ${esc(g.title)}</span><div class="slot-badges">${fb}<span class="cnt-pill">${c}명</span></div></div><div class="slot-datetime-row"><div class="slot-datetime">${esc(fmtDT(g.date, g.time))}</div><button type="button" class="edit-slot-btn" data-edit-title="${esc(g.title)}" data-edit-date="${esc(g.date)}" data-edit-time="${esc(g.time)}">✏️ 제목·시간 수정</button></div><div class="role-summary">수호 ${tank} · 치유 ${heal} · 호법 ${sup} · 딜러 ${dps}</div><div class="member-list">${chips}</div><button type="button" class="join-btn" data-join-title="${esc(g.title)}" data-join-date="${esc(g.date)}" data-join-time="${esc(g.time)}">+ 나도 이 일정 참여하기</button></article>`;
+        return `<article class="slot-card ${fc}"><div class="slot-head"><span class="raid-badge">🏰 ${esc(g.title)}</span><div class="slot-badges">${fb}<span class="cnt-pill">${c}명</span></div></div><div class="slot-datetime-row"><div class="slot-datetime">${esc(fmtDT(g.date, g.time))}</div><div class="slot-actions"><button type="button" class="edit-slot-btn" data-edit-title="${esc(g.title)}" data-edit-date="${esc(g.date)}" data-edit-time="${esc(g.time)}">✏️ 수정</button><button type="button" class="del-slot-btn" data-del-slot-title="${esc(g.title)}" data-del-slot-date="${esc(g.date)}" data-del-slot-time="${esc(g.time)}">🗑️ 삭제</button></div></div><div class="role-summary">수호 ${tank} · 치유 ${heal} · 호법 ${sup} · 딜러 ${dps}</div><div class="member-list">${chips}</div><button type="button" class="join-btn" data-join-title="${esc(g.title)}" data-join-date="${esc(g.date)}" data-join-time="${esc(g.time)}">+ 나도 이 일정 참여하기</button></article>`;
       }).join("");
     }
 
@@ -317,6 +320,23 @@
       if (del) {
         if (!confirm(`'${del.dataset.delName}' 님의 이 일정 등록을 삭제할까요?`)) return;
         try { await deleteDoc(doc(db, "entries", del.dataset.delId)); showToast("삭제되었습니다"); } catch { showToast("삭제 중 오류 발생"); }
+        return;
+      }
+
+      const delSlot = e.target.closest("[data-del-slot-date]");
+      if (delSlot) {
+        const t = delSlot.dataset.delSlotTitle, d = delSlot.dataset.delSlotDate, tm = delSlot.dataset.delSlotTime;
+        const targets = allEntries.filter((x) => x.date === d && x.time === tm && getTitle(x) === t);
+        if (!targets.length) return showToast("이미 삭제된 일정이에요");
+        if (!confirm(`[${t}] ${fmtDT(d, tm)} 일정(참여 ${targets.length}명)을 삭제할까요?`)) return;
+        try {
+          const batch = writeBatch(db);
+          targets.forEach((item) => batch.delete(doc(db, "entries", item.id)));
+          await batch.commit();
+          showToast(`🗑️ [${t}] 일정이 삭제되었습니다`);
+        } catch {
+          showToast("❌ 일정 삭제 중 오류가 발생했어요");
+        }
         return;
       }
 
@@ -410,4 +430,5 @@
   </script>
 </body>
 </html>
+
 
